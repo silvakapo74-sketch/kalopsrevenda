@@ -110,7 +110,7 @@ export default function Store() {
       </section>
       <section id="como-comprar" className="how"><div className="wrap howInner"><h2>Como comprar</h2><div><h3>Monte seu pedido</h3><p>Escolha os produtos e ajuste as quantidades no carrinho.</p></div><div><h3>Informe a entrega</h3><p>Use CPF ou CNPJ e confirme o endereço no checkout.</p></div><div><h3>Receba sua proposta</h3><p>Baixe o PDF do pedido e combine frete e pagamento com a Kalops.</p></div></div></section>
     </main>
-    <footer className="wrap footer"><span>Kalops Cosméticos</span><a href="https://www.instagram.com/kalopscosmeticos/" rel="noreferrer" target="_blank">@kalopscosmeticos</a></footer>
+    <footer className="wrap footer"><span>Kalops Cosméticos</span><a href="/admin">Painel de pedidos</a><a href="https://www.instagram.com/kalopscosmeticos/" rel="noreferrer" target="_blank">@kalopscosmeticos</a></footer>
     <div className="feedback" role="status">{message && <span>{message}</span>}</div>
     <dialog className="drawer" ref={drawer} aria-labelledby="cart-heading" onClose={() => { if (location.hash === '#pedido') history.replaceState(null, '', location.pathname); }} onClick={e => { if (e.target === drawer.current && e.clientX < drawer.current.getBoundingClientRect().left) drawer.current.close(); }}>
       <div className="drawerInner"><header><h2 id="cart-heading">Seu carrinho</h2><button className="iconButton" aria-label="Fechar carrinho" onClick={() => drawer.current.close()}>×</button></header>
