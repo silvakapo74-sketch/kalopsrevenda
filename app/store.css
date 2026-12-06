@@ -50,7 +50,7 @@ h2{font-size:clamp(1.9rem,3.2vw,3.4rem);letter-spacing:-.055em;line-height:1.12}
 .filters [aria-pressed=true]{background:var(--ink);color:white}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}
 .card{background:white;border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;animation:rise .4s ease-out both}
-.photo{background:#ececea;position:relative;overflow:hidden}
+.photo{background:#fff;position:relative;overflow:hidden}
 .photo img{width:100%;height:clamp(225px,23vw,340px);display:block;object-fit:contain;transition:transform .45s ease}
 .card:hover .photo img{transform:scale(1.025)}
 .photo>span{position:absolute;top:14px;left:14px;font-size:.8rem;background:rgba(255,255,255,.94);border-radius:999px;padding:3px 10px}
@@ -87,7 +87,7 @@ h2{font-size:clamp(1.9rem,3.2vw,3.4rem);letter-spacing:-.055em;line-height:1.12}
 .cartEmpty{margin:auto;text-align:center;display:grid;justify-items:center;gap:20px}
 .cartList{margin-top:24px}
 .line{gap:14px;padding:18px 0;border-top:1px solid var(--line)}
-.line img{width:68px;height:90px;object-fit:cover;border-radius:6px}
+.line img{width:68px;height:90px;background:#fff;object-fit:contain;border-radius:6px}
 .lineEnd{margin-left:auto;text-align:right;align-self:stretch;display:flex;flex-direction:column;justify-content:space-between}
 .lineEnd button{border:0;background:none;text-decoration:underline;font-size:.875rem}
 .step{border:1px solid var(--line);width:max-content;border-radius:6px;overflow:hidden;margin-top:7px}
