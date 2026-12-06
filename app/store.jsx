@@ -72,7 +72,7 @@ export default function Store() {
   return <>
     <a className="skip" href="#catalogo">Ir para o catálogo</a>
     <header className="top"><div className="wrap topInner">
-      <a className="brand" href="/" aria-label="Kalops Atacado, início"><img src="/assets/logo.webp" width="118" height="34" alt="Kalops Cosméticos"/><span>Atacado</span></a>
+      <a className="brand" href="/" aria-label="Kalops Atacado, início"><img src="/assets/kalops-logo.svg" width="118" height="34" alt="Kalops Cosméticos"/><span>Atacado</span></a>
       <nav aria-label="Menu principal"><a href="#catalogo">Catálogo</a><a href="#como-comprar">Como comprar</a></nav>
       <button className="cartButton" disabled={!ready} onClick={() => drawer.current.showModal()}><Bag/> Carrinho <span>{totalUnits}</span></button>
     </div></header>
