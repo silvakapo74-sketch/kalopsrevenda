@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: kalops-atacado
+    runtime: node
+    branch: main
+    autoDeployTrigger: commit
+    plan: 0.5c-512mb
+    buildCommand: npm ci --include=dev && npm test && npm run build
+    startCommand: npm start -- -H 0.0.0.0 -p "$PORT"
+    healthCheckPath: /
+    domains:
+      - atacado.kalopscosmeticos.com.br
+    envVars:
+      - key: NODE_VERSION
+        value: 24.22.3
