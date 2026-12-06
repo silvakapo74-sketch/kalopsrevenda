@@ -77,13 +77,24 @@ export default function Store() {
       <button className="cartButton" disabled={!ready} onClick={() => drawer.current.showModal()}><Bag/> Carrinho <span>{totalUnits}</span></button>
     </div></header>
     <main>
-      <section className="hero">
-        <img className="heroImage" src="/assets/barbearia.jpg" alt="" fetchPriority="high"/>
-        <div className="wrap heroInner"><div className="heroCopy">
-          <h1>Kalops para<br/>o seu negócio.</h1>
-          <p>Produtos para cabelo e barba no atacado. Monte sua seleção para a barbearia, o salão ou a loja.</p>
-          <a className="lightButton" href="#catalogo">Escolher produtos</a>
-        </div></div>
+      <section className="wrap overview" aria-labelledby="overview-title">
+        <h1 id="overview-title">Kalops Atacado</h1>
+        <p>Monte seu pedido de revenda com a linha Kalops para cabelo e barba.</p>
+        <div className="overviewCards">
+          <div className="orderCard">
+            <img className="orderArt" src="/assets/pomada-editorial.jpg" alt="" fetchPriority="high"/>
+            <span className="metricLabel"><Bag/> Subtotal do pedido</span>
+            <strong className="metricValue">{money(total)}</strong>
+            {totalUnits
+              ? <button className="metricAction" onClick={() => drawer.current.showModal()}>Ver carrinho</button>
+              : <a className="metricAction" href="#catalogo">Escolher produtos</a>}
+          </div>
+          <div className="unitsCard">
+            <span className="metricLabel">Unidades no carrinho</span>
+            <strong className="metricValue">{totalUnits.toLocaleString('pt-BR')}</strong>
+            <span className="metricNote">A partir de 1 unidade por produto</span>
+          </div>
+        </div>
       </section>
       <section className="wrap catalog" id="catalogo" aria-labelledby="catalog-title">
         <div className="catalogHead"><div><h2 id="catalog-title">Catálogo de atacado</h2><p>Peça a partir de uma unidade por produto.</p></div>
