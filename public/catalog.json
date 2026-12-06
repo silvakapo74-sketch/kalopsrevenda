@@ -1,0 +1,67 @@
+[
+  {
+    "id": "mattecream",
+    "name": "Pomada Efeito Seco Matte Cream",
+    "type": "Cera matte · 80 g",
+    "price": 3400,
+    "retail": 7000,
+    "comparisonRetail": 7000,
+    "description": "Textura e movimento com niacinamida, pantenol e arginina. Acabamento matte para modelar sem brilho excessivo.",
+    "category": "Cabelo",
+    "size": "80 g"
+  },
+  {
+    "id": "leave",
+    "name": "Leave-in",
+    "type": "Proteção e cuidado",
+    "price": 1900,
+    "retail": 6990,
+    "description": "Proteção solar e térmica, com vitamina E. Hidrata e restaura os fios.",
+    "category": "Cabelo",
+    "size": "100 ml"
+  },
+  {
+    "id": "stone",
+    "name": "Stone Hold",
+    "type": "Cera modeladora",
+    "price": 2500,
+    "retail": 5500,
+    "comparisonRetail": 5790,
+    "description": "Alta fixação, efeito molhado e fragrância francesa. Controle sem pesar nos fios.",
+    "category": "Cabelo",
+    "size": "80 g"
+  },
+  {
+    "id": "oil",
+    "name": "Óleo para barba",
+    "type": "Hidratação e maciez",
+    "price": 3800,
+    "retail": 7500,
+    "comparisonRetail": 8000,
+    "description": "Blend de óleos nutritivos e vitamina E para cuidar da barba e da pele.",
+    "category": "Barba",
+    "size": "30 ml"
+  },
+  {
+    "id": "ice",
+    "name": "Ice Fresh",
+    "type": "Shampoo para barba",
+    "price": 3200,
+    "retail": 6500,
+    "comparisonRetail": 5490,
+    "description": "Limpeza profunda, refrescância intensa e ativos naturais para a sua barba.",
+    "category": "Barba",
+    "size": "120 ml"
+  },
+  {
+    "id": "orion",
+    "name": "Orion",
+    "type": "Ativador de cachos",
+    "price": 2500,
+    "retail": 5000,
+    "comparisonRetail": 5490,
+    "description": "Creme ativador de cachos com gelatina. Cuidado e definição para os seus cachos.",
+    "category": "Cabelo",
+    "size": "250 g"
+  }
+]
