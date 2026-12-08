@@ -40,3 +40,19 @@ test('conserva o cookie de sessão do pedido e descarta cookies da plataforma', 
   assert.equal(result.headers.getSetCookie().length, 1);
   assert.match(result.headers.get('set-cookie'), /^kalops_checkout=.*HttpOnly/);
 });
+
+test('proxy da cotação só aceita a loja e encaminha apenas sessão e CSRF', async () => {
+  const path='/api/shipping/quotes';
+  assert.equal((await checkoutRequest(post(path,'https://fora.test'),()=>assert.fail('Origem externa'))).status,403);
+  const payload={zip:'01001000',items:[{id:'leave',quantity:10}]};
+  const token='a'.repeat(72);
+  const request=new Request(base+path,{method:'POST',body:JSON.stringify(payload),headers:{origin:base,'content-type':'application/json','x-csrf-token':'teste',cookie:'kalops_checkout='+token+'; outra=abc'}});
+  const res=await checkoutRequest(request,async(url,options)=>{
+    assert.equal(new URL(url).pathname,path);
+    assert.equal(options.headers.get('x-csrf-token'),'teste');
+    assert.equal(options.headers.get('cookie'),'kalops_checkout='+token);
+    assert.deepEqual(await new Response(options.body).json(),payload);
+    return Response.json({estimated:true,quotes:[]});
+  });
+  assert.equal((await res.json()).estimated,true);
+});
