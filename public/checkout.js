@@ -35,7 +35,7 @@ if(!r.ok){
 }
 cart.clear();renderCart();form.reset();updatePersonType();form.dispatchEvent(new Event('change'));requestKey=crypto.randomUUID();checkoutStep=1;
 showReceipt(result);
-if(result.payment_available)await beginPayment();
+if(result.payment_available&&result.payment_method!=='pix')await beginPayment();
 }catch(err){showError(err.message||'Não foi possível salvar. Confira sua conexão e tente novamente.')}finally{saving=false;button.disabled=false;button.textContent=shippingChoice?'Ir para pagamento':'Finalizar pedido no site'}});
 
 
@@ -71,15 +71,16 @@ const shippingStatus=document.querySelector('#shipping-status');
 const shippingList=document.querySelector('#shipping-quotes');
 const retryShipping=document.querySelector('#retry-shipping');
 const reviewButton=document.querySelector('#to-confirmation');
-let shippingKey='', shippingTimer, shippingRequest, shippingChoice=null, paying=false;
+let shippingKey='', shippingTimer, shippingRequest, shippingChoice=null, paying=false, paymentFlow='', receiptPixOrder='';
+let shippingFlow="";
 function showShippingSummary(best){
  const confirmed=shippingChoice!==null;
  document.querySelector('#summary-shipping').textContent=confirmed?money(best):best==null?'A confirmar':'A partir de '+money(best);
  document.querySelector('#review-label').textContent=confirmed?'Total com frete':'Subtotal dos produtos';
  document.querySelector('#review-total').textContent=money(subtotal()+(confirmed?best:0));
  document.querySelector('#review-shipping').textContent=confirmed?'Frete escolhido: '+money(best):best==null?'Frete a confirmar, não incluído.':'Frete estimado a partir de '+money(best)+'. A equipe confirma o valor final.';
- document.querySelector('#payment-review-title').textContent=confirmed?'Pagamento com Mercado Pago':'Pagamento com a equipe Kalops';
- document.querySelector('#payment-review-text').textContent=confirmed?'O frete será conferido antes de abrir o Mercado Pago.':'A Kalops confirma o frete e as condições de pagamento. Nenhuma cobrança é feita agora.';
+ document.querySelector('#payment-review-title').textContent=confirmed?(shippingFlow==='pix'?'Pagamento via Pix':'Pagamento com Mercado Pago'):'Pagamento com a equipe Kalops';
+ document.querySelector('#payment-review-text').textContent=confirmed?(shippingFlow==='pix'?'O frete será conferido antes de gerar o QR Code.':'O frete será conferido antes de abrir o Mercado Pago.'):'A Kalops confirma o frete e as condições de pagamento. Nenhuma cobrança é feita agora.';
  document.querySelector('#place-order').textContent=confirmed?'Ir para pagamento':'Finalizar pedido no site';
 }
 function scheduleShipping(force=false){
@@ -91,7 +92,7 @@ function scheduleShipping(force=false){
  shippingKey=key;
  clearTimeout(shippingTimer);
  shippingRequest?.abort();
- shippingChoice=null;
+ shippingChoice=null;shippingFlow='';
  shippingList.replaceChildren();
  shippingList.hidden=true;
  retryShipping.hidden=true;
@@ -114,7 +115,7 @@ function scheduleShipping(force=false){
     shippingStatus.textContent=data.manual?'Para esse volume, a Kalops confirma o frete com você.':'Sem opções de frete automático para este CEP. A Kalops confirma o valor com você.';
     return;
    }
-   const online=data.payment_ready===true;
+   const online=data.payment_ready===true;shippingFlow=online&&data.payment_method==='pix'?'pix':'';
    for(const [i,quote] of data.quotes.entries()){
     const li=document.createElement('li');
     const description=[quote.company,quote.service,money(quote.price),quote.deliveryDays?quote.deliveryDays+' dias úteis':''].filter(Boolean).join(' · ');
@@ -146,6 +147,12 @@ function showReceipt(result){
  const priced=Number.isInteger(result.shipping), paid=result.status==='payment_approved';
  const receipt=document.querySelector('#order-success'),title=document.querySelector('#receipt-title');
  const wasHidden=receipt.hidden,wasPaid=receipt.classList.contains('receipt-paid');
+ paymentFlow=result.payment_method==='pix'?'pix':'hosted';
+ if(paymentFlow==='pix'&&field('taxId').value&&!document.querySelector('#receipt-pix-tax').value)document.querySelector('#receipt-pix-tax').value=field('taxId').value;
+ const showOnline=!paid&&result.payment_available;
+ const hasPix=showOnline&&paymentFlow==='pix'&&receiptPixOrder===result.public_id;
+ document.querySelector('#receipt-pix').hidden=!hasPix;
+ document.querySelector('#receipt-pix-input').hidden=!showOnline||paymentFlow!=='pix'||hasPix;
  receipt.classList.toggle('receipt-paid',paid);
  title.textContent=paid?'Obrigado pelo pagamento!':result.payment_available?'Aguardando pagamento':'Pedido recebido!';
  document.querySelector('#receipt-mark').textContent=paid?'✓':result.payment_available?'…':'✓';
@@ -156,7 +163,8 @@ function showReceipt(result){
  document.querySelector('#receipt-total').textContent=money(result.subtotal+(priced?result.shipping:0));
  document.querySelector('#receipt-shipping').textContent=priced?'Frete: '+money(result.shipping):'Frete a confirmar.';
  document.querySelector('#receipt-description').textContent=paid?'Recebemos seu pagamento. Agora vamos preparar e embalar seu pedido.':result.payment_available?'Assim que o Mercado Pago confirmar, esta tela vai mostrar os próximos passos.':'Pedido salvo. A equipe Kalops confirma os próximos passos.';
- document.querySelector('#receipt-payment').hidden=paid||!result.payment_available;
+ document.querySelector('#receipt-payment').hidden=!showOnline||hasPix;
+ document.querySelector('#receipt-payment').textContent=paymentFlow==='pix'?'Gerar Pix':'Pagar com Mercado Pago';
  document.querySelector('#refresh-payment').hidden=paid||!result.payment_available;
  document.querySelector('#receipt-whatsapp').href='https://wa.me/'+WHATSAPP+'?text='+encodeURIComponent('Olá! Gostaria de falar sobre o pedido '+result.number+'.');
  const path='/checkout.html?pedido='+encodeURIComponent(proposalId);
@@ -167,20 +175,48 @@ function showReceipt(result){
 }
 async function beginPayment(){
  if(paying||!proposalId)return;
+ const e=document.querySelector('#receipt-pix-email');
+ const pix=paymentFlow==='pix';
+ const documentValue=document.querySelector('#receipt-pix-tax').value.trim();
+ if(pix&&(!e.value.trim()||!e.checkValidity())){document.querySelector('#payment-status').textContent='Informe um e-mail válido para gerar o Pix.';e.focus();return;}
+ if(pix&&!/^(?:\d{11}|[A-Z0-9]{12}\d{2})$/i.test(documentValue.replace(/[.\/-]/g,''))){document.querySelector('#payment-status').textContent='Informe o CPF ou CNPJ do pagador.';document.querySelector('#receipt-pix-tax').focus();return;}
  paying=true;
  const status=document.querySelector('#payment-status'),btn=document.querySelector('#receipt-payment');
- btn.disabled=true;status.textContent='Abrindo Mercado Pago…';
+ btn.disabled=true;status.textContent=pix?'Gerando Pix…':'Abrindo Mercado Pago…';
  try{
   await session();
-  const r=await fetch('/api/orders/'+encodeURIComponent(proposalId)+'/payment',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:'{}'});
+  const r=await fetch('/api/orders/'+encodeURIComponent(proposalId)+(pix?'/pix':'/payment'),{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify(pix?{email:e.value.trim(),taxId:documentValue}:{} )});
   const data=await r.json();
-  if(!r.ok)throw new Error(data.error||'Não foi possível abrir o Mercado Pago.');
+  if(!r.ok)throw new Error(data.error||'Não foi possível iniciar o pagamento.');
+  if(pix){
+   if(data.method!=='pix')throw new Error('O Pix não está disponível para este pedido.');
+   if(data.confirmed){await loadReceipt(proposalId);return;}
+   displayPix(data);status.textContent='Aguardando a confirmação do Pix.';return;
+  }
   const next=new URL(data.url);
   if(next.protocol!=='https:'||!/(^|\.)mercadopago\.com(\.br)?$/.test(next.hostname)||next.username||next.password)throw new Error('O link recebido não é do Mercado Pago.');
   location.assign(next.href);
  }catch(e){status.textContent=e.message||'Tente abrir o Mercado Pago novamente.';}
  finally{btn.disabled=false;paying=false;}
 }
+function displayPix(data){
+ const date=new Date(data.expiresAt);
+ if(!/^000201[ -~]{20,1500}$/.test(data.code||'')||typeof data.image!=='string'||data.image.length>250000||!/^iVBORw0KGgo[A-Za-z0-9+/]+={0,2}$/.test(data.image)||!Number.isFinite(date.valueOf())||date.valueOf()<=Date.now())throw new Error('O Pix retornado está indisponível ou expirado.');
+ document.querySelector('#receipt-pix-image').src='data:image/png;base64,'+data.image;
+ document.querySelector('#receipt-pix-code').value=data.code;
+ document.querySelector('#receipt-pix-expiry').textContent='Válido até '+date.toLocaleString('pt-BR')+'.';
+ document.querySelector('#receipt-pix-copy-status').textContent='';
+ document.querySelector('#receipt-pix').hidden=false;
+ document.querySelector('#receipt-pix-input').hidden=true;
+ document.querySelector('#receipt-payment').hidden=true;
+ receiptPixOrder=proposalId;
+}
+document.querySelector('#receipt-pix-copy').addEventListener('click',async()=>{
+ const code=document.querySelector('#receipt-pix-code'),status=document.querySelector('#receipt-pix-copy-status');
+ if(!code.value)return;
+ try{await navigator.clipboard.writeText(code.value);status.textContent='Código Pix copiado.';}
+ catch{code.focus();code.select();status.textContent='Código selecionado. Copie pelo menu do seu aparelho.';}
+});
 async function loadReceipt(id){
  if(!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id||''))return false;
  const r=await fetch('/api/orders/'+encodeURIComponent(id));

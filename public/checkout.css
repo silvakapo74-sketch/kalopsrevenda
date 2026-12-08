@@ -72,3 +72,11 @@ header nav a{font-size:14px}.cart-link{font-size:13px}.intro-text{font-size:15px
 .receipt-next{margin:.85rem 0 1rem;padding:.8rem 1rem;background:#f6f8f6;border-left:3px solid #348554;border-radius:.3rem;font-size:.9375rem}
 .receipt-next p{margin:.2rem 0 0;color:#414842}
 #order-success [hidden]{display:none!important}
+
+.receipt-pix{max-width:30rem;margin:1rem auto;padding:1rem;border:1px solid #dedede;border-radius:.55rem;text-align:center}
+.receipt-pix h4{font-size:1.2rem;margin:0 0 .4rem}
+.receipt-pix img{display:block;margin:.75rem auto;max-width:100%;height:auto}
+.receipt-pix label,.receipt-pix textarea{display:block;text-align:left;width:100%;box-sizing:border-box}
+.receipt-pix textarea{font-size:1rem;padding:.6rem;border:1px solid #aaa;border-radius:.35rem;margin:.35rem 0 .7rem;resize:vertical}
+.receipt-pix input,#receipt-pix-email{width:100%;box-sizing:border-box;padding:.65rem;font-size:1rem;margin-top:.3rem}
+.receipt-pix p{font-size:.9rem}
