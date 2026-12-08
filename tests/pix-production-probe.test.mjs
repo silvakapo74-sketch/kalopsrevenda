@@ -19,3 +19,9 @@ test('não usa a credencial em host não autorizado ou sem chave correta',async(
  assert.equal((await productionPixProbe(req('outra-loja.test'),dep)).status,404);
  assert.equal((await productionPixProbe(req('atacado.kalopscosmeticos.com.br','0'.repeat(64)),dep)).status,404);
 });
+test('aceita servidor interno apenas quando o Host público continua sendo o Atacado',async()=>{
+ const unavailable={env:{...env,MERCADOPAGO_PIX_ACCESS_TOKEN:''},now,transport:()=>assert.fail('no provider request')};
+ const make=host=>new Request('http://localhost:10000/api/mercadopago/pix-verificacao',{method:'POST',headers:{Host:host,'X-Kalops-Pix-Probe':key}});
+ assert.equal((await productionPixProbe(make('atacado.kalopscosmeticos.com.br'),unavailable)).status,503);
+ assert.equal((await productionPixProbe(make('kalops-atacado.onrender.com'),unavailable)).status,404);
+});
