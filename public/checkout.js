@@ -26,9 +26,21 @@ document.querySelector('#finish').addEventListener('click',closeCheckout);
 document.querySelector('#edit-checkout-cart').addEventListener('click',closeCheckout);
 document.querySelector('#receipt-proposal').addEventListener('click',async event=>{if(!proposalId)return;const button=event.currentTarget,status=document.querySelector('#proposal-status');button.disabled=true;button.textContent='Preparando PDF…';status.textContent='';try{const response=await fetch(`/api/orders/${encodeURIComponent(proposalId)}/proposal.pdf`);if(!response.ok){const data=await response.json().catch(()=>({}));throw new Error(data.error||'Não foi possível gerar a proposta. Tente novamente.')}const blob=await response.blob(),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=`proposta-${document.querySelector('#receipt-number').textContent}.pdf`;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);status.textContent='Proposta baixada com os dados e valores confirmados do pedido.'}catch(error){status.textContent=error.message||'Não foi possível baixar a proposta. Tente novamente.'}finally{button.disabled=false;button.textContent='Baixar proposta em PDF'}});
 document.querySelector('#lookup').addEventListener('click',async()=>{const button=document.querySelector('#lookup'),status=document.querySelector('#lookup-status'),taxId=field('taxId').value.replace(/[^A-Za-z0-9]/g,'').toUpperCase();if(!/^[A-Z0-9]{12}\d{2}$/.test(taxId)){status.textContent='Informe os 14 caracteres do CNPJ.';return}button.disabled=true;status.textContent='Consultando dados da empresa…';try{if(!csrf)await session();const r=await fetch('/api/company/'+encodeURIComponent(taxId));const data=await r.json();if(!r.ok)throw new Error(data.error);if(field('taxId').value.replace(/[^A-Za-z0-9]/g,'').toUpperCase()!==taxId)return;showCompany();field('companyName').value=data.companyName;field('alias').value=data.alias;for(const [key,value] of Object.entries(data.address)){const suffix=key[0].toUpperCase()+key.slice(1);if(field('company'+suffix))field('company'+suffix).value=value}status.textContent=`Empresa encontrada${data.status?' · '+data.status:''}. Confira o cadastro e o endereço abaixo.`;addressPreview()}catch(e){status.textContent=e.message||'Consulta indisponível. Preencha manualmente.';showCompany()}finally{button.disabled=false}});
-form.addEventListener('submit',async e=>{e.preventDefault();if(saving)return;if(checkoutStep<3){document.querySelector(checkoutStep===1?'#to-delivery':'#to-confirmation').click();return}showCompany();if(!validateFirstInvalid())return;if(!cart.size){showError('Adicione pelo menos um produto.');return}showError('');saving=true;const button=document.querySelector('#place-order');button.disabled=true;button.textContent='Salvando pedido…';try{await session();const companyAddress=readAddress('company');const data={requestKey,consent:field('consent').checked,customer:{taxId:field('taxId').value,companyName:field('companyName').value,alias:field('alias').value,contactName:field('contactName').value,phone:field('phone').value,companyAddress},address:field('sameAddress').value==='yes'?companyAddress:readAddress('shipping'),items:[...cart].map(([id,quantity])=>({id,quantity}))};const r=await fetch('/api/orders',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify(data)});const result=await r.json();if(!r.ok)throw new Error(result.error||'Não foi possível salvar o pedido.');proposalId=result.public_id;document.querySelector('#receipt-number').textContent=result.number;document.querySelector('#receipt-total').textContent=money(result.subtotal);document.querySelector('#receipt-whatsapp').href=`https://wa.me/${WHATSAPP}?text=${encodeURIComponent('Olá! Finalizei o pedido '+result.number+' no site e gostaria de combinar frete e pagamento.')}`;form.hidden=true;document.querySelector('#checkout-summary').hidden=true;document.querySelector('#order-success').hidden=false;cart.clear();renderCart();form.reset();updatePersonType();form.dispatchEvent(new Event('change'));requestKey=crypto.randomUUID();checkoutStep=1;dialog.scrollTop=0}catch(err){showError(err.message||'Não foi possível salvar. Confira sua conexão e tente novamente.')}finally{saving=false;button.disabled=false;button.textContent='Finalizar pedido no site'}});
+form.addEventListener('submit',async e=>{e.preventDefault();if(saving)return;if(checkoutStep<3){document.querySelector(checkoutStep===1?'#to-delivery':'#to-confirmation').click();return}showCompany();if(!validateFirstInvalid())return;if(!cart.size){showError('Adicione pelo menos um produto.');return}showError('');saving=true;const button=document.querySelector('#place-order');button.disabled=true;button.textContent='Salvando pedido…';try{await session();const companyAddress=readAddress('company');const data={requestKey,consent:field('consent').checked,customer:{taxId:field('taxId').value,companyName:field('companyName').value,alias:field('alias').value,contactName:field('contactName').value,phone:field('phone').value,companyAddress},address:field('sameAddress').value==='yes'?companyAddress:readAddress('shipping'),items:[...cart].map(([id,quantity])=>({id,quantity}))};if(shippingChoice)data.shippingSelection=shippingChoice;
+const r=await fetch('/api/orders',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify(data)});
+const result=await r.json();
+if(!r.ok){
+ if(r.status===409&&shippingChoice){showStep(2);scheduleShipping(true);shippingStatus.textContent='O frete mudou. Confira as novas opções antes de continuar.';return;}
+ throw new Error(result.error||'Não foi possível salvar o pedido.');
+}
+cart.clear();renderCart();form.reset();updatePersonType();form.dispatchEvent(new Event('change'));requestKey=crypto.randomUUID();checkoutStep=1;
+showReceipt(result);
+if(result.payment_available)await beginPayment();
+}catch(err){showError(err.message||'Não foi possível salvar. Confira sua conexão e tente novamente.')}finally{saving=false;button.disabled=false;button.textContent=shippingChoice?'Ir para pagamento':'Finalizar pedido no site'}});
+
 
 function renderCheckoutSummary(){
+ document.querySelector('#review-total').textContent=money(subtotal()+(shippingChoice?.price??0));
  const total=subtotal(),retail=[...cart].reduce((s,[id,q])=>s+(getProduct(id).comparisonRetail??getProduct(id).retail)*q,0),saved=retail-total;
  document.querySelector('#checkout-units').textContent=[...cart.values()].reduce((a,b)=>a+b,0);
  document.querySelector('#checkout-retail').textContent=money(retail);
@@ -54,14 +66,21 @@ form.addEventListener('invalid',e=>{const section=e.target.closest('.checkout-se
 function validateFirstInvalid(){for(const control of form.querySelectorAll('input,select')){if(!control.disabled&&!control.checkValidity()){const section=control.closest('.checkout-section');const step=['step-identification','step-shipping','step-confirmation'].indexOf(section?.id)+1;if(step)showStep(step);control.reportValidity();return false}}return true}
 for(const suffix of ['Street','Number','District','City','State','Zip','Complement'])field('shipping'+suffix).disabled=true;
 
-// Works from the selected delivery address and this cart. Quotes never change the amount of the order.
+// CEP and cart quantity changes invalidate the selected delivery service.
 const shippingStatus=document.querySelector('#shipping-status');
 const shippingList=document.querySelector('#shipping-quotes');
 const retryShipping=document.querySelector('#retry-shipping');
-let shippingKey='', shippingTimer, shippingRequest;
+const reviewButton=document.querySelector('#to-confirmation');
+let shippingKey='', shippingTimer, shippingRequest, shippingChoice=null, paying=false;
 function showShippingSummary(best){
- document.querySelector('#summary-shipping').textContent=best==null?'A confirmar':'A partir de '+money(best);
- document.querySelector('#review-shipping').textContent=best==null?'Frete a confirmar, não incluído.':'Frete estimado a partir de '+money(best)+'. A equipe confirma o valor final.';
+ const confirmed=shippingChoice!==null;
+ document.querySelector('#summary-shipping').textContent=confirmed?money(best):best==null?'A confirmar':'A partir de '+money(best);
+ document.querySelector('#review-label').textContent=confirmed?'Total com frete':'Subtotal dos produtos';
+ document.querySelector('#review-total').textContent=money(subtotal()+(confirmed?best:0));
+ document.querySelector('#review-shipping').textContent=confirmed?'Frete escolhido: '+money(best):best==null?'Frete a confirmar, não incluído.':'Frete estimado a partir de '+money(best)+'. A equipe confirma o valor final.';
+ document.querySelector('#payment-review-title').textContent=confirmed?'Pagamento com Mercado Pago':'Pagamento com a equipe Kalops';
+ document.querySelector('#payment-review-text').textContent=confirmed?'O frete será conferido antes de abrir o Mercado Pago.':'A Kalops confirma o frete e as condições de pagamento. Nenhuma cobrança é feita agora.';
+ document.querySelector('#place-order').textContent=confirmed?'Ir para pagamento':'Finalizar pedido no site';
 }
 function scheduleShipping(force=false){
  if(!dialog.open && !cart.size)return;
@@ -72,11 +91,13 @@ function scheduleShipping(force=false){
  shippingKey=key;
  clearTimeout(shippingTimer);
  shippingRequest?.abort();
+ shippingChoice=null;
  shippingList.replaceChildren();
  shippingList.hidden=true;
  retryShipping.hidden=true;
  showShippingSummary(null);
  shippingStatus.textContent=key?'Consultando valor e prazo…':'Informe o CEP para consultar o Melhor Envio.';
+ reviewButton.disabled=!!key;
  if(!key)return;
  const controller=new AbortController();
  shippingRequest=controller;
@@ -84,7 +105,7 @@ function scheduleShipping(force=false){
   try{
    if(!csrf)await session();
    if(controller.signal.aborted)return;
-   const response=await fetch('/api/shipping/quotes',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:key,signal:controller.signal});
+   const response=await fetch('/api/shipping/quotes',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:key,signal:AbortSignal.any([controller.signal,AbortSignal.timeout(20000)])});
    if(response.status===403)csrf='';
    if(!response.ok)throw new Error('Cotação indisponível');
    const data=await response.json();
@@ -93,21 +114,71 @@ function scheduleShipping(force=false){
     shippingStatus.textContent=data.manual?'Para esse volume, a Kalops confirma o frete com você.':'Sem opções de frete automático para este CEP. A Kalops confirma o valor com você.';
     return;
    }
-   for(const quote of data.quotes){
+   const online=data.payment_ready===true;
+   for(const [i,quote] of data.quotes.entries()){
     const li=document.createElement('li');
-    li.textContent=[quote.company,quote.service,money(quote.price),quote.deliveryDays?quote.deliveryDays+' dias úteis':''].filter(Boolean).join(' · ');
+    const description=[quote.company,quote.service,money(quote.price),quote.deliveryDays?quote.deliveryDays+' dias úteis':''].filter(Boolean).join(' · ');
+    if(online){
+     const label=document.createElement('label'), pick=document.createElement('input');
+     pick.type='radio';pick.name='shippingRate';pick.checked=i===0;
+     pick.addEventListener('change',()=>{if(pick.checked){shippingChoice={id:quote.id,price:quote.price};showShippingSummary(quote.price)}});
+     label.append(pick,document.createTextNode(' '+description));li.append(label);
+    }else li.textContent=description;
     shippingList.append(li);
    }
+   if(online)shippingChoice={id:data.quotes[0].id,price:data.quotes[0].price};
    shippingList.hidden=false;
-   shippingStatus.textContent='Valores estimados pelo Melhor Envio. A Kalops confirma o frete final antes do pagamento.';
+   shippingStatus.textContent=online?'Escolha a entrega. O frete entra no total do pedido.':'Valores estimados pelo Melhor Envio. A Kalops confirma o frete final antes do pagamento.';
    showShippingSummary(data.quotes[0].price);
   }catch{
    if(controller.signal.aborted)return;
    shippingStatus.textContent='Não deu para cotar agora. Tente de novo ou continue para a Kalops confirmar o frete.';
    retryShipping.hidden=false;
-  }
+  }finally{if(!controller.signal.aborted)reviewButton.disabled=false;}
  },300);
 }
 retryShipping.addEventListener('click',()=>scheduleShipping(true));
 form.addEventListener('input',e=>{if(e.target.name==='shippingZip'||e.target.name==='companyZip')scheduleShipping()});
 form.addEventListener('change',e=>{if(e.target.name==='sameAddress'||e.target.name==='personType')scheduleShipping()});
+
+function showReceipt(result){
+ proposalId=result.public_id;
+ const priced=Number.isInteger(result.shipping), paid=result.status==='payment_approved';
+ document.querySelector('#receipt-number').textContent=result.number;
+ document.querySelector('#receipt-label').textContent=priced?'Total com frete':'Subtotal dos produtos';
+ document.querySelector('#receipt-total').textContent=money(result.subtotal+(priced?result.shipping:0));
+ document.querySelector('#receipt-shipping').textContent=priced?'Frete: '+money(result.shipping):'Frete a confirmar.';
+ document.querySelector('#receipt-description').textContent=paid?'Pagamento confirmado pelo Mercado Pago.':result.payment_available?'Pedido recebido. O pagamento ainda não foi confirmado.':'Pedido salvo. A equipe Kalops confirma os próximos passos.';
+ document.querySelector('#receipt-payment').hidden=!result.payment_available;
+ document.querySelector('#refresh-payment').hidden=!result.payment_available;
+ document.querySelector('#receipt-whatsapp').href='https://wa.me/'+WHATSAPP+'?text='+encodeURIComponent('Olá! Gostaria de falar sobre o pedido '+result.number+'.');
+ const path='/checkout.html?pedido='+encodeURIComponent(proposalId);
+ if(location.pathname+location.search!==path)history.replaceState(null,'',path);
+ form.hidden=true;document.querySelector('#checkout-summary').hidden=true;document.querySelector('#order-success').hidden=false;
+ if(!dialog.open)dialog.showModal();
+ dialog.scrollTop=0;
+}
+async function beginPayment(){
+ if(paying||!proposalId)return;
+ paying=true;
+ const status=document.querySelector('#payment-status'),btn=document.querySelector('#receipt-payment');
+ btn.disabled=true;status.textContent='Abrindo Mercado Pago…';
+ try{
+  await session();
+  const r=await fetch('/api/orders/'+encodeURIComponent(proposalId)+'/payment',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:'{}'});
+  const data=await r.json();
+  if(!r.ok)throw new Error(data.error||'Não foi possível abrir o Mercado Pago.');
+  const next=new URL(data.url);
+  if(next.protocol!=='https:'||!/(^|\.)mercadopago\.com(\.br)?$/.test(next.hostname)||next.username||next.password)throw new Error('O link recebido não é do Mercado Pago.');
+  location.assign(next.href);
+ }catch(e){status.textContent=e.message||'Tente abrir o Mercado Pago novamente.';}
+ finally{btn.disabled=false;paying=false;}
+}
+async function loadReceipt(id){
+ if(!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id||''))return false;
+ const r=await fetch('/api/orders/'+encodeURIComponent(id));
+ if(!r.ok)return false;
+ showReceipt(await r.json());document.querySelector('#payment-status').textContent='';return true;
+}
+document.querySelector('#receipt-payment').addEventListener('click',beginPayment);
+document.querySelector('#refresh-payment').addEventListener('click',async()=>{try{if(await loadReceipt(proposalId))return}catch{}document.querySelector('#payment-status').textContent='Não foi possível atualizar o pedido agora.'});

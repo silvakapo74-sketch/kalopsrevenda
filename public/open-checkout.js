@@ -1,5 +1,8 @@
 'use strict';
 async function startCheckout() {
+  dialog.addEventListener('close', () => { if (!cart.size) location.replace('/'); });
+  const returning=new URLSearchParams(location.search).get('pedido');
+  if(returning && await loadReceipt(returning))return;
   const response = await fetch('/catalog.json');
   if (!response.ok) throw new Error('Catálogo indisponível');
   for (const product of await response.json()) productsById.set(product.id, product);
@@ -8,7 +11,6 @@ async function startCheckout() {
     if (getProduct(id) && Number.isInteger(quantity) && quantity > 0 && quantity <= 9999) cart.set(id, quantity);
   }
   if (!cart.size) return openCart();
-  dialog.addEventListener('close', () => { if (!cart.size) location.replace('/'); });
   document.querySelector('#checkout').click();
 }
 startCheckout().catch(() => {

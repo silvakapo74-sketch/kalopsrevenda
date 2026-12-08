@@ -56,3 +56,16 @@ test('proxy da cotação só aceita a loja e encaminha apenas sessão e CSRF', a
   });
   assert.equal((await res.json()).estimated,true);
 });
+
+test('somente a sessão da loja pode abrir o pagamento de um pedido válido',async()=>{
+ const id='12345678-1234-1234-1234-123456789abc';
+ const endpoint='/api/orders/'+id+'/payment';
+ assert.equal((await checkoutRequest(post(endpoint,'https://fora.test'),()=>assert.fail('Origem externa'))).status,403);
+ assert.equal((await checkoutRequest(post('/api/orders/nao-e-um-pedido/payment',base),()=>assert.fail('Pedido inválido'))).status,404);
+ const r=await checkoutRequest(post(endpoint,base),async(url,options)=>{
+  assert.equal(new URL(url).pathname,endpoint);
+  assert.equal(options.method,'POST');
+  return Response.json({url:'https://sandbox.mercadopago.com.br/checkout/teste'});
+ });
+ assert.equal(r.status,200);
+});
