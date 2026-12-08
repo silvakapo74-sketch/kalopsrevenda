@@ -1,0 +1,41 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+const checkout=fs.readFileSync(new URL('../public/checkout.js',import.meta.url),'utf8');
+const html=fs.readFileSync(new URL('../public/checkout.html',import.meta.url),'utf8');
+const fn=checkout.slice(checkout.indexOf('function showReceipt(result)'),checkout.indexOf('async function beginPayment()'));
+function show(status,payment_available){
+ const els=new Map();
+ const node=id=>{
+  if(!els.has(id)){
+   assert.ok(html.includes('id="'+id.slice(1)+'"'),id);
+   const classes=new Set();
+   els.set(id,{hidden:true,focus(){},classList:{contains:n=>classes.has(n),toggle:(n,on)=>on?classes.add(n):classes.delete(n)}});
+  }
+  return els.get(id);
+ };
+ const context={document:{querySelector:node},location:{pathname:'/checkout.html',search:''},history:{replaceState(){}},form:{},dialog:{open:true},money:n=>String(n),result:{public_id:'d',number:'KAL-000001',subtotal:1900,shipping:1000,status,payment_available},WHATSAPP:'0'};
+ vm.runInNewContext(fn+'\nshowReceipt(result)',context);
+ return node;
+}
+test('pagamento confirmado abre tela de obrigado e não mostra botão de pagar',()=>{
+ const node=show('payment_approved',true);
+ assert.equal(node('#receipt-title').textContent,'Obrigado pelo pagamento!');
+ assert.match(node('#receipt-description').textContent,/embalar/);
+ assert.equal(node('#receipt-next').hidden,false);
+ assert.equal(node('#receipt-payment').hidden,true);
+ assert.equal(node('#receipt-total').textContent,'2900');
+});
+test('pendente não agradece pagamento nem informa que está embalando',()=>{
+ const node=show('awaiting_payment',true);
+ assert.equal(node('#receipt-title').textContent,'Aguardando pagamento');
+ assert.equal(node('#receipt-next').hidden,true);
+ assert.equal(node('#receipt-payment').hidden,false);
+});
+test('pedido manual também não recebe confirmação de pagamento',()=>{
+ const node=show('received',false);
+ assert.equal(node('#receipt-title').textContent,'Pedido recebido!');
+ assert.equal(node('#receipt-badge').hidden,true);
+ assert.equal(node('#receipt-payment').hidden,true);
+});

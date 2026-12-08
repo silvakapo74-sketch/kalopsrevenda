@@ -63,3 +63,12 @@ header nav a{font-size:14px}.cart-link{font-size:13px}.intro-text{font-size:15px
 .document-type{display:flex;gap:10px 18px;flex-wrap:wrap;margin:0 0 16px;padding:0;border:0}.document-type legend{font-size:14px;font-weight:600;color:#282828;margin-bottom:8px}.checkout-page .document-type label{display:flex;align-items:center;gap:8px;border:1px solid #d0d0d0;background:white;border-radius:22px;padding:9px 14px;font-size:14px;color:#343434}.checkout-page .document-type input{width:17px;height:17px;min-height:17px;padding:0;accent-color:#191919}
 
 .shipping-quotes{display:grid;gap:.5rem;margin:.75rem 0;padding:0;list-style:none}.shipping-quotes[hidden]{display:none}.shipping-quotes li{padding:.65rem .75rem;border:1px solid #ddd;border-radius:.5rem;background:#fff;color:#222;font-size:.875rem;font-weight:600}
+
+
+/* Confirmation appears only after the server returns payment_approved. */
+#order-success .receipt-badge{width:max-content;max-width:100%;margin:0 0 .6rem;padding:.28rem .65rem;background:#eaf7ed;color:#195c34;font-weight:800;font-size:.72rem;letter-spacing:.08em;border-radius:999px}
+#order-success.receipt-paid .success-mark{background:#e9f7ed;color:#267447;box-shadow:0 0 0 5px #f4faf5}
+#order-success.receipt-paid h3{font-size:clamp(1.45rem,5vw,2rem);letter-spacing:-.025em;line-height:1.15}
+.receipt-next{margin:.85rem 0 1rem;padding:.8rem 1rem;background:#f6f8f6;border-left:3px solid #348554;border-radius:.3rem;font-size:.9375rem}
+.receipt-next p{margin:.2rem 0 0;color:#414842}
+#order-success [hidden]{display:none!important}

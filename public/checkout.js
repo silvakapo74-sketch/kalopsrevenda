@@ -144,19 +144,26 @@ form.addEventListener('change',e=>{if(e.target.name==='sameAddress'||e.target.na
 function showReceipt(result){
  proposalId=result.public_id;
  const priced=Number.isInteger(result.shipping), paid=result.status==='payment_approved';
+ const receipt=document.querySelector('#order-success'),title=document.querySelector('#receipt-title');
+ const wasHidden=receipt.hidden,wasPaid=receipt.classList.contains('receipt-paid');
+ receipt.classList.toggle('receipt-paid',paid);
+ title.textContent=paid?'Obrigado pelo pagamento!':result.payment_available?'Aguardando pagamento':'Pedido recebido!';
+ document.querySelector('#receipt-mark').textContent=paid?'✓':result.payment_available?'…':'✓';
+ document.querySelector('#receipt-badge').hidden=!paid;
+ document.querySelector('#receipt-next').hidden=!paid;
  document.querySelector('#receipt-number').textContent=result.number;
  document.querySelector('#receipt-label').textContent=priced?'Total com frete':'Subtotal dos produtos';
  document.querySelector('#receipt-total').textContent=money(result.subtotal+(priced?result.shipping:0));
  document.querySelector('#receipt-shipping').textContent=priced?'Frete: '+money(result.shipping):'Frete a confirmar.';
- document.querySelector('#receipt-description').textContent=paid?'Pagamento confirmado pelo Mercado Pago.':result.payment_available?'Pedido recebido. O pagamento ainda não foi confirmado.':'Pedido salvo. A equipe Kalops confirma os próximos passos.';
- document.querySelector('#receipt-payment').hidden=!result.payment_available;
- document.querySelector('#refresh-payment').hidden=!result.payment_available;
+ document.querySelector('#receipt-description').textContent=paid?'Recebemos seu pagamento. Agora vamos preparar e embalar seu pedido.':result.payment_available?'Assim que o Mercado Pago confirmar, esta tela vai mostrar os próximos passos.':'Pedido salvo. A equipe Kalops confirma os próximos passos.';
+ document.querySelector('#receipt-payment').hidden=paid||!result.payment_available;
+ document.querySelector('#refresh-payment').hidden=paid||!result.payment_available;
  document.querySelector('#receipt-whatsapp').href='https://wa.me/'+WHATSAPP+'?text='+encodeURIComponent('Olá! Gostaria de falar sobre o pedido '+result.number+'.');
  const path='/checkout.html?pedido='+encodeURIComponent(proposalId);
  if(location.pathname+location.search!==path)history.replaceState(null,'',path);
- form.hidden=true;document.querySelector('#checkout-summary').hidden=true;document.querySelector('#order-success').hidden=false;
+ form.hidden=true;document.querySelector('#checkout-summary').hidden=true;receipt.hidden=false;
  if(!dialog.open)dialog.showModal();
- dialog.scrollTop=0;
+ if(wasHidden||wasPaid!==paid){dialog.scrollTop=0;title.focus({preventScroll:true});}
 }
 async function beginPayment(){
  if(paying||!proposalId)return;
