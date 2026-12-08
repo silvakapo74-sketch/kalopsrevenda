@@ -1,5 +1,5 @@
 'use strict';
-// Only the postal code goes to ViaCEP; customer details stay in the checkout.
+// Look up only the postal code through the first-party checkout endpoint.
 for(const prefix of ['company','shipping']){
  const zip=field(prefix+'Zip'),status=document.querySelector('#'+prefix+'-cep-status');
  let timer,controller,sequence=0,lastCompleted='',autofilled={};
@@ -11,9 +11,8 @@ for(const prefix of ['company','shipping']){
   const before=Object.fromEntries(['Street','District','City','State'].map(k=>[k,field(prefix+k).value]));
   message('Buscando endereço…','loading');
   try{
-   if(!csrf)await session();
    if(ticket!==sequence||code!==digits()||zip.disabled)return;
-   const r=await fetch('/api/cep/'+code,{signal:controller.signal});const data=await r.json();
+   const r=await fetch('/api/cep/'+code,{signal:AbortSignal.any([controller.signal,AbortSignal.timeout(10000)])});const data=await r.json();
    if(ticket!==sequence||code!==digits()||zip.disabled)return;
    if(!r.ok)throw new Error(data.error||'Consulta indisponível. Preencha manualmente.');
    for(const [suffix,key] of [['Street','street'],['District','district'],['City','city'],['State','state']]){
@@ -21,7 +20,7 @@ for(const prefix of ['company','shipping']){
    }
    lastCompleted=code;addressPreview();
    message(data.street?'Endereço preenchido. Confira os dados e informe o número.':'Cidade e estado encontrados. Complete rua, bairro e número.','success');
-  }catch(e){if(ticket!==sequence||code!==digits()||e.name==='AbortError')return;message(e.message||'Consulta indisponível. Preencha o endereço manualmente.','error')}
+  }catch(e){if(ticket!==sequence||code!==digits()||e.name==='AbortError')return;message(e.name==='TimeoutError'?'A consulta demorou. Confira o CEP e tente novamente.':e.message||'Consulta indisponível. Preencha o endereço manualmente.','error')}
   finally{if(ticket===sequence)zip.setAttribute('aria-busy','false')}
  }
  zip.addEventListener('input',()=>{
@@ -30,5 +29,5 @@ for(const prefix of ['company','shipping']){
   const code=digits();if(code.length===8)timer=setTimeout(lookup,350);else message('Digite os 8 números do CEP.');
  });
  zip.addEventListener('blur',()=>{clearTimeout(timer);lookup()});
- form.addEventListener('reset',()=>{clearTimeout(timer);++sequence;controller?.abort();lastCompleted='';autofilled={};message('Digite o CEP para preencher o endereço automaticamente via ViaCEP.')});
+ form.addEventListener('reset',()=>{clearTimeout(timer);++sequence;controller?.abort();lastCompleted='';autofilled={};message('Digite o CEP para preencher o endereço automaticamente.')});
 }
