@@ -15,7 +15,7 @@ function show(status,payment_available,payment_method,pixBuyer=null){
   }
   return els.get(id);
  };
- const context={pixBuyer,field:()=>({value:''}),paymentFlow:'',receiptPixOrder:'',document:{querySelector:node},location:{pathname:'/checkout.html',search:''},history:{replaceState(){}},form:{},dialog:{open:true},money:n=>String(n),result:{public_id:'d',number:'KAL-000001',subtotal:1900,shipping:1000,status,payment_available,payment_method},WHATSAPP:'0'};
+ const context={pixBuyer,watchPixStatus(){},field:()=>({value:''}),paymentFlow:'',receiptPixOrder:'',document:{querySelector:node},location:{pathname:'/checkout.html',search:''},history:{replaceState(){}},form:{},dialog:{open:true},money:n=>String(n),result:{public_id:'d',number:'KAL-000001',subtotal:1900,shipping:1000,status,payment_available,payment_method},WHATSAPP:'0'};
  vm.runInNewContext(fn+'\nshowReceipt(result)',context);
  return node;
 }
@@ -68,4 +68,16 @@ test('geração usa dados do próprio pedido e pode tentar de novo sem redigitar
  await vm.runInNewContext(begin+'\nbeginPayment()',context);
  assert.deepEqual(body,{email:'teste@example.com',taxId:'123.456.789-09'});
  assert.equal(context.pixBuyer,null);
+});
+
+test('atualização consulta o pedido e exibe a confirmação sem clique',async()=>{
+ const code=checkout.slice(checkout.indexOf("let watchId="),checkout.indexOf("document.querySelector('#refresh-payment').addEventListener"));
+ let displayed,timer,cleared=false;
+ const context={proposalId:'d',dialog:{open:true},document:{hidden:false,querySelector(){return {}}},AbortSignal,setTimeout(fn,ms){assert.equal(ms,8000);timer=fn;return 1},clearTimeout(){cleared=true},showReceipt(r){displayed=r;context.watchPixStatus('')},fetch:async(url)=>{
+  assert.equal(url,'/api/orders/d');return {ok:true,json:async()=>({public_id:'d',status:'payment_approved'})};
+ }};
+ vm.runInNewContext(code+"\nwatchPixStatus('d')",context);
+ await timer();
+ assert.equal(displayed.status,'payment_approved');
+ assert.equal(cleared,true);
 });

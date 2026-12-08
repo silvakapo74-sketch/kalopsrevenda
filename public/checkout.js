@@ -185,6 +185,7 @@ function showReceipt(result){
  if(location.pathname+location.search!==path)history.replaceState(null,'',path);
  form.hidden=true;document.querySelector('#checkout-summary').hidden=true;receipt.hidden=false;
  if(!dialog.open)dialog.showModal();
+ watchPixStatus(showOnline&&paymentFlow==='pix'?proposalId:'');
  if(wasHidden||wasPaid!==paid){dialog.scrollTop=0;title.focus({preventScroll:true});}
 }
 async function beginPayment(){
@@ -226,6 +227,7 @@ function displayPix(data){
  document.querySelector('#receipt-pix-input').hidden=true;
  document.querySelector('#receipt-payment').hidden=true;
  receiptPixOrder=proposalId;
+ watchPixStatus(proposalId);
 }
 document.querySelector('#receipt-pix-copy').addEventListener('click',async()=>{
  const code=document.querySelector('#receipt-pix-code'),status=document.querySelector('#receipt-pix-copy-status');
@@ -240,4 +242,46 @@ async function loadReceipt(id){
  showReceipt(await r.json());document.querySelector('#payment-status').textContent='';return true;
 }
 document.querySelector('#receipt-payment').addEventListener('click',beginPayment);
-document.querySelector('#refresh-payment').addEventListener('click',async()=>{try{if(await loadReceipt(proposalId))return}catch{}document.querySelector('#payment-status').textContent='Não foi possível atualizar o pedido agora.'});
+let watchId='',watchStarted=0,watchTimer,refreshing=null,lastStatusCheck=0;
+function watchPixStatus(id){
+ if(watchId===id)return;
+ clearTimeout(watchTimer);watchId=id;watchStarted=Date.now();lastStatusCheck=0;
+ if(id)schedulePixStatus();
+}
+function schedulePixStatus(){
+ clearTimeout(watchTimer);
+ const elapsed=Date.now()-watchStarted;
+ if(!watchId||elapsed>=30*60*1000)return;
+ watchTimer=setTimeout(async()=>{
+  const id=watchId;
+  if(id&&dialog.open&&!document.hidden)await refreshPaymentStatus(true);
+  if(watchId===id)schedulePixStatus();
+ },elapsed<90000?8000:25000);
+}
+async function refreshPaymentStatus(automatic){
+ const id=proposalId;if(!id)return false;
+ if(automatic&&(!watchId||Date.now()-watchStarted>=30*60*1000||Date.now()-lastStatusCheck<4000))return false;
+ if(refreshing?.id===id)return refreshing.promise;
+ lastStatusCheck=Date.now();
+ const promise=(async()=>{
+  try{
+   const r=await fetch('/api/orders/'+encodeURIComponent(id),{cache:'no-store',signal:AbortSignal.timeout(24000)});
+   if(!r.ok)throw new Error('Status indisponível');
+   const result=await r.json();
+   if(proposalId!==id||!dialog.open||result.public_id!==id)return false;
+   showReceipt(result);
+   const status=document.querySelector('#payment-status');
+   if(result.status==='payment_approved')status.textContent='';
+   else if(!automatic&&receiptPixOrder===id)status.textContent='Aguardando a confirmação do Pix.';
+   return true;
+  }catch{
+   if(!automatic&&proposalId===id)document.querySelector('#payment-status').textContent='Não foi possível atualizar o pedido agora.';
+   return false;
+  }
+ })();
+ refreshing={id,promise};
+ try{return await promise}finally{if(refreshing?.promise===promise)refreshing=null;}
+}
+document.querySelector('#refresh-payment').addEventListener('click',()=>refreshPaymentStatus(false));
+dialog.addEventListener('close',()=>watchPixStatus(''));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&dialog.open&&watchId===proposalId)void refreshPaymentStatus(true);});
